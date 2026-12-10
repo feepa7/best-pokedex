@@ -1,4 +1,6 @@
 import { FIELD_TYPES, createField, STATUS_LABELS, emptyConfig, validateConfig, validateWebhook, buildPayload, validateResult } from './form-contract.js?v=fe26c4ceb7aa';
+import { mountRequestHistory } from './request-history.js?v=2f620b8f30b7';
+import { outcome } from './history-utils.js?v=c0e8a6bd4334';
 
 const $ = (id) => document.getElementById(id);
 function element(tag, properties = {}, text) {
@@ -13,6 +15,7 @@ function showMessage(id, text = '', kind = '') {
 }
 
 export function mountRequestBuilder({ client, refreshCollection }) {
+  const history = mountRequestHistory({ client });
   let userId = null;
   let epoch = 0;
   let config = emptyConfig();
@@ -26,6 +29,7 @@ export function mountRequestBuilder({ client, refreshCollection }) {
 
   function navigate(view) {
     const descriptions = {
+      history: ['Histórico', 'Consulte os envios do formulário e as respostas da sua integração.'],
       collection: ['Minha Pokédex', 'Os resultados das suas integrações, em uma coleção só sua.'],
       request: ['Solicitar Pokémon', 'Envie sua solicitação e acompanhe o resultado.'],
       builder: ['Configurações', 'Configure seu formulário, webhook e credencial de integração.'],
@@ -39,6 +43,7 @@ export function mountRequestBuilder({ client, refreshCollection }) {
     $('page-title').replaceChildren(document.createTextNode(descriptions[view][0]), element('span', { className: 'heading-dot' }, '.'));
     $('page-subtitle').textContent = descriptions[view][1];
     $('refresh-button').hidden = view !== 'collection';
+    if (view === 'history') void history.refresh();
   }
   document.querySelectorAll('[data-view]').forEach((button) => button.addEventListener('click', () => navigate(button.dataset.view)));
 
@@ -313,6 +318,10 @@ export function mountRequestBuilder({ client, refreshCollection }) {
       payload = buildPayload(config.fields, valuesFromForm(), crypto.randomUUID());
     } catch (error) { showMessage('request-message', error.message, 'error'); return; }
     const sendEpoch = epoch;
+    const attempt = history.begin(payload, target);
+    let historyStatus = 'connection_error';
+    let historyHttp = null;
+    let historyRaw = null;
     const controller = new AbortController();
     activeController = controller;
     sending = true;
@@ -328,28 +337,39 @@ export function mountRequestBuilder({ client, refreshCollection }) {
       const token = $('webhook-token').value.trim();
       if (token) headers['X-CSRF-TOKEN'] = token;
       const response = await fetch(target, { method: 'POST', headers, body: JSON.stringify(payload), signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' });
+      historyHttp = response.status;
       const raw = await response.text();
+      historyRaw = raw;
       if (sendEpoch !== epoch) return;
       showRawResponse(raw, response.status);
       let body;
       try { body = validateResult(JSON.parse(raw), payload.request_id); } catch (error) {
+        historyStatus = outcome(response.status, null);
         $('result-message').textContent = `A resposta não segue o contrato: ${error.message}`;
         showMessage('request-message', `O endpoint respondeu HTTP ${response.status}, mas o resultado não pôde ser interpretado. Consulte a resposta recebida e confira o contrato.`, 'error');
         return;
       }
       renderResult(body);
+      historyStatus = outcome(response.status, body);
       if (!response.ok) {
         $('result-title').textContent = 'O endpoint retornou um erro';
-        showMessage('request-message', `O endpoint respondeu HTTP ${response.status}. Confira os detalhes abaixo.`, 'error');
+        showMessage('request-message', `O endpoint respondeu HTTP ${response.status}. Confira o painel de resultado.`, 'error');
       } else {
-        showMessage('request-message', body.summary.error ? 'Retorno recebido com falhas por item. Confira os detalhes abaixo.' : 'Retorno recebido. Confira os resultados abaixo e sua coleção.', body.summary.error ? 'error' : 'success');
+        showMessage('request-message', body.summary.error ? 'Retorno recebido com falhas por item. Confira o painel de resultado.' : 'Retorno recebido. Confira o painel de resultado e sua coleção.', body.summary.error ? 'error' : 'success');
       }
       void refreshCollection();
     } catch {
       if (sendEpoch !== epoch) return;
+      historyStatus = timedOut ? 'timeout' : 'connection_error';
+      showRawResponse('', historyHttp);
+      $('result-http').textContent = historyHttp ? `HTTP ${historyHttp}` : 'Sem retorno confirmado';
+      $('result-title').textContent = timedOut ? 'Tempo de espera excedido' : 'Falha de comunicação';
+      $('result-message').textContent = 'A integração pode ter executado. Confira sua coleção e os logs antes de reenviar.';
+      $('result-raw').textContent = 'Nenhuma resposta completa foi recebida.';
       showMessage('request-message', timedOut ? 'A espera de 120 segundos terminou. A integração pode continuar executando: atualize a Pokédex e confira os logs antes de reenviar.' : 'Não foi possível ler a resposta do endpoint. Confira a URL, a conexão e a permissão de chamadas do navegador (CORS). A integração pode ter executado; confira a Pokédex antes de reenviar.', 'error');
     } finally {
       clearTimeout(timeout);
+      if (sendEpoch === epoch) attempt.finish({ status: historyStatus, httpStatus: historyHttp, raw: historyRaw });
       if (sendEpoch === epoch) { sending = false; activeController = null; $('submit-request').textContent = 'Enviar solicitação ↗'; updateButtons(); }
     }
   });
@@ -366,6 +386,7 @@ export function mountRequestBuilder({ client, refreshCollection }) {
       activeController?.abort();
       activeController = null;
       userId = nextUserId;
+      history.setUser(nextUserId);
       config = emptyConfig();
       ready = false; dirty = false; saving = false; sending = false; revision = 0;
       $('webhook-url').value = '';

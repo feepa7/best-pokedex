@@ -100,3 +100,13 @@ Este é o contrato da resposta do workflow para o formulário. O contrato do rec
 7. Só então ligar a consulta à PokéAPI e o cadastro no receptor, dentro do exercício de desenvolvimento.
 
 Os testes locais de contrato e a prévia com workflow simulado não substituem essa validação com o Tray real.
+# Histórico das solicitações
+
+A aba Histórico registra os envios feitos pelo formulário da aplicação, por participante. A tabela `public.request_history` tem RLS e permissões de leitura, inclusão e atualização somente para o próprio usuário. O SQL de referência está em `supabase/request_history.sql`; já foi aplicado ao projeto do treinamento como `create_request_history`.
+
+Cada tentativa guarda request_id, data, duração, endpoint sem query string, dados enviados, status HTTP, classificação e resposta. Headers e campos com nomes de credenciais são ocultados; formatos conhecidos de chaves também são mascarados. Evite inserir credenciais em campos de texto livre, pois segredos arbitrários não podem ser identificados com segurança. Retornos grandes podem ser limitados no registro.
+
+O envio do webhook não espera a gravação do histórico. Se a gravação falhar, a aplicação avisa e não repete o envio. Uma tentativa iniciada sem resposta confirmada pode ter executado na integração, inclusive após timeout, fechamento da página ou saída da conta. HTTP 200 sozinho não comprova cadastro. Não há captura retroativa ou registro de chamadas feitas diretamente por Postman/Tray.
+
+O retorno atual fica na coluna da direita, abaixo de Como preparar o retorno; em telas menores, a coluna aparece após o formulário.
+

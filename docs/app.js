@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.8';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, RECEIVER_URL } from './config.js';
 import { mountRequestBuilder } from './request-builder.js';
+import { comparePokemon } from './collection-utils.js';
 
 const $ = (id) => document.getElementById(id);
 const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
@@ -79,10 +80,9 @@ function createCard(row) {
 function renderCollection() {
   const search = $('search').value.trim().toLowerCase();
   const [field, direction] = $('sort').value.split(':');
-  const sign = direction === 'desc' ? -1 : 1;
   const rows = state.rows.filter((row) =>
     row.name.toLowerCase().includes(search) || String(row.pokemon_id).includes(search.replace(/^#/, '')),
-  ).sort((a, b) => (Number(a[field]) - Number(b[field])) * sign || a.pokemon_id - b.pokemon_id);
+  ).sort((a, b) => comparePokemon(a, b, field, direction));
   $('total-count').textContent = state.loaded ? String(state.rows.length) : '—';
   const grid = $('pokemon-grid');
   grid.replaceChildren();
@@ -241,7 +241,7 @@ async function generateKey() {
     $('key-result').hidden = false;
     $('api-key').focus();
     $('api-key').select();
-    message('key-message', 'Chave gerada. Copie e guarde para configurar o Tray.', 'success');
+    message('key-message', 'Chave gerada. Copie e guarde para configurar sua integração.', 'success');
   } catch (error) {
     if (epoch === state.epoch) message('key-message', error.message || 'Não foi possível gerar a chave.', 'error');
   } finally {

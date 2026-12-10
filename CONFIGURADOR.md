@@ -4,22 +4,26 @@
 
 1. No SQL Editor do projeto de treinamento, executar uma única vez o conteúdo de `supabase/migrations/202612100002_form_settings.sql`.
 2. Incorporar os arquivos da interface na branch main. O Pages já configurado para main /docs publica as alterações.
-3. Entrar na aplicação, abrir Configurar formulário, adicionar campos, definir nomes técnicos e opções.
+3. Entrar na aplicação, abrir Configurações, adicionar componentes, definir seus tipos, nomes técnicos e opções.
 4. Salvar a configuração. Ela fica vinculada ao usuário autenticado, com políticas de RLS para leitura, inclusão e alteração.
 
 Se a tabela ainda não existir, a coleção continua disponível. O configurador mostra um aviso e um botão para tentar carregar novamente após a execução do SQL.
 
 ## O que está disponível
 
-- Componentes de texto, número e seleção, adicionados a partir dos seis campos sugeridos do case.
-- Rótulo, nome técnico, valor inicial, obrigatoriedade e opções de seleção editáveis.
+- Componentes genéricos de texto, número, lista de opções e texto informativo.
+- Tipo do componente, rótulo, nome técnico, valor inicial, obrigatoriedade e opções de lista editáveis.
 - Adição, remoção e ordenação por arrastar ou por setas; até 20 componentes como limite técnico desta versão.
-- Configuração inicialmente vazia por participante; formulário de referência carregado somente por escolha explícita e após confirmação.
-- URL HTTPS do webhook individual, salva na configuração privada do participante.
+- Configuração inicialmente vazia por participante, sem campos do case ou formulário de referência prontos.
+- Endpoint URL HTTPS do webhook individual, salvo na configuração privada do participante.
 - Token X-CSRF-TOKEN opcional, apenas em memória na sessão; não é salvo no banco nem enviado ao receptor da Pokédex.
 - Prévia do JSON e retorno estruturado por item.
 
-O nome técnico define a propriedade enviada ao Tray. request_id é reservado. Componentes numéricos enviam números; textos permanecem como foram informados. Campos opcionais vazios são omitidos. Não há campos condicionais nesta versão: quantidade e tipo podem ser opcionais no formulário e precisam ser validados no Tray conforme a modalidade.
+O nome técnico define a propriedade enviada ao endpoint. request_id é reservado. Componentes numéricos enviam números; textos permanecem como foram informados. Campos opcionais vazios são omitidos. Textos informativos aparecem como título e observação, preservam quebras de linha e não geram propriedades no JSON. Eles podem explicar separadores ou outras instruções definidas pelo participante.
+
+Não há campos condicionais nesta versão: regras de obrigatoriedade que dependem de outros campos devem ser validadas na integração. Cada componente pode ter seu tipo alterado. Listas novas começam sem opções para que o participante as defina. Formulários já salvos continuam carregando e não são apagados.
+
+A API Key e a URL da API receptora ficam em Configurações, junto do webhook e do construtor. A coleção oferece também ordenação Tipo A–Z / Z–A, comparando alfabeticamente o texto completo de tipos, incluindo combinações, com desempate por ID crescente. Essa ordenação visual não muda as regras de seleção da integração.
 
 Editar um formulário não cria nem altera os Pokémon. Uma alteração de configuração precisa ser salva antes de permitir novo envio. Uma configuração carregada com erro não é substituída silenciosamente por um formulário vazio.
 
@@ -44,7 +48,7 @@ O retorno automático 200 do gatilho não confirma que os Pokémon foram gravado
 
 request_id é gerado a cada envio. Os demais campos são definidos pelo participante no configurador. A aplicação não separa nomes, consulta a PokéAPI, converte medidas nem escolhe Pokémon.
 
-Exemplo com campos de referência:
+Exemplo ilustrativo de um mapeamento escolhido pelo participante (não é carregado pela aplicação):
 
 ```json
 {

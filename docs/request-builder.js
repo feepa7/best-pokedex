@@ -1,7 +1,6 @@
-import { PRESETS, STATUS_LABELS, emptyConfig, referenceConfig, validateConfig, validateWebhook, buildPayload, validateResult } from './form-contract.js';
+import { FIELD_TYPES, createField, STATUS_LABELS, emptyConfig, validateConfig, validateWebhook, buildPayload, validateResult } from './form-contract.js';
 
 const $ = (id) => document.getElementById(id);
-const TYPE_LABELS = { text: 'Texto', number: 'Número', select: 'Seleção' };
 function element(tag, properties = {}, text) {
   const node = document.createElement(tag);
   Object.assign(node, properties);
@@ -28,8 +27,8 @@ export function mountRequestBuilder({ client, refreshCollection }) {
   function navigate(view) {
     const descriptions = {
       collection: ['Minha Pokédex', 'Os resultados das suas integrações, em uma coleção só sua.'],
-      request: ['Solicitar Pokémon', 'Envie sua solicitação e acompanhe o retorno do workflow.'],
-      builder: ['Meu formulário', 'Escolha a entrada, configure os campos e conecte seu workflow.'],
+      request: ['Solicitar Pokémon', 'Envie sua solicitação e acompanhe o resultado.'],
+      builder: ['Configurações', 'Configure seu formulário, webhook e credencial de integração.'],
     };
     for (const button of document.querySelectorAll('[data-view]')) {
       const active = button.dataset.view === view;
@@ -45,22 +44,21 @@ export function mountRequestBuilder({ client, refreshCollection }) {
 
   function updateButtons() {
     $('save-form').disabled = !ready || saving || sending;
-    $('load-reference').disabled = !ready || saving || sending;
     $('webhook-url').disabled = !ready || saving || sending;
-    $('submit-request').disabled = !ready || dirty || !config.fields.length || !config.webhook_url || sending || saving;
+    $('submit-request').disabled = !ready || dirty || !config.fields.some((field) => field.type !== 'info') || !config.webhook_url || sending || saving;
     document.querySelectorAll('.palette-item').forEach((button) => { button.disabled = !ready || saving || sending || config.fields.length >= 20; });
   }
   function edited() {
     dirty = true;
     revision++;
     showMessage('builder-message', 'Alterações não salvas. Salve a configuração antes de enviar uma solicitação.');
-    showMessage('request-message', 'Há alterações no formulário. Abra Configurar formulário e salve antes de enviar.');
+    showMessage('request-message', 'Há alterações no formulário. Abra Configurações e salve antes de enviar.');
     $('request-result').hidden = true;
     updateButtons();
   }
   function valuesFromForm() {
     const values = Object.create(null);
-    config.fields.forEach((field) => { values[field.id] = $(`request-${field.id}`)?.value ?? ''; });
+    config.fields.filter((field) => field.type !== 'info').forEach((field) => { values[field.id] = $(`request-${field.id}`)?.value ?? ''; });
     return values;
   }
   function updatePayload() {
@@ -73,9 +71,15 @@ export function mountRequestBuilder({ client, refreshCollection }) {
   }
   function renderRequest() {
     $('request-fields').replaceChildren();
-    $('request-empty').hidden = Boolean(config.fields.length);
+    $('request-empty').hidden = config.fields.some((field) => field.type !== 'info');
     $('request-form').hidden = !config.fields.length;
     for (const field of config.fields) {
+      if (field.type === 'info') {
+        const info = element('section', { className: 'request-info' });
+        info.append(element('h3', {}, field.label), element('p', {}, field.content || ''));
+        $('request-fields').append(info);
+        continue;
+      }
       const container = element('div', { className: 'request-field' });
       const id = `request-${field.id}`;
       const label = element('label', { htmlFor: id }, field.label);
@@ -125,7 +129,7 @@ export function mountRequestBuilder({ client, refreshCollection }) {
   function renderFields() {
     const container = $('builder-fields');
     container.replaceChildren();
-    if (!config.fields.length) container.append(element('div', { className: 'inline-empty' }, ready ? 'Seu formulário começa aqui. Adicione campos pela lista ao lado ou carregue a referência.' : 'Aguardando a configuração do participante.'));
+    if (!config.fields.length) container.append(element('div', { className: 'inline-empty' }, ready ? 'Seu formulário começa aqui. Adicione componentes e configure-os conforme seu mapeamento.' : 'Aguardando a configuração do participante.'));
     config.fields.forEach((field, index) => {
       const card = element('article', { className: 'field-editor', id: `editor-${field.id}` });
       const heading = element('div', { className: 'field-heading' });
@@ -151,13 +155,36 @@ export function mountRequestBuilder({ client, refreshCollection }) {
       }
       heading.append(name, actions);
       const grid = element('div', { className: 'field-editor-grid' });
-      grid.append(editorInput(field, 'label', `Rótulo · ${TYPE_LABELS[field.type]}`), editorInput(field, 'key', 'Nome técnico', { maxLength: 40, spellcheck: false }), editorInput(field, 'defaultValue', 'Valor inicial (opcional)'));
-      const required = element('label', { className: 'checkbox-label' });
-      const checkbox = element('input', { type: 'checkbox', checked: field.required });
-      checkbox.addEventListener('change', () => { field.required = checkbox.checked; edited(); renderRequest(); });
-      required.append(checkbox, document.createTextNode('Campo obrigatório'));
-      grid.append(required);
+      const typeWrap = element('div');
+      const typeId = `editor-${field.id}-type`;
+      const typeSelect = element('select', { id: typeId });
+      for (const [value, title] of Object.entries(FIELD_TYPES)) typeSelect.append(element('option', { value }, title));
+      typeSelect.value = field.type;
+      typeSelect.addEventListener('change', () => {
+        field.type = typeSelect.value;
+        if (field.type === 'info') field.required = false;
+        field.content ??= '';
+        field.options ??= [];
+        edited(); renderFields(); renderRequest();
+        $(typeId).focus();
+      });
+      typeWrap.append(element('label', { htmlFor: typeId }, 'Tipo do componente'), typeSelect);
+      grid.append(editorInput(field, 'label', field.type === 'info' ? 'Título da informação' : 'Rótulo'), typeWrap);
+      if (field.type !== 'info') {
+        grid.append(editorInput(field, 'key', 'Nome técnico', { maxLength: 40, spellcheck: false }), editorInput(field, 'defaultValue', 'Valor inicial (opcional)'));
+        const required = element('label', { className: 'checkbox-label' });
+        const checkbox = element('input', { type: 'checkbox', checked: field.required });
+        checkbox.addEventListener('change', () => { field.required = checkbox.checked; edited(); renderRequest(); });
+        required.append(checkbox, document.createTextNode('Campo obrigatório'));
+        grid.append(required);
+      }
       card.append(heading, grid);
+      if (field.type === 'info') {
+        const id = `editor-${field.id}-content`;
+        const input = element('textarea', { id, rows: 3, maxLength: 4000, value: field.content || '' });
+        input.addEventListener('input', () => { field.content = input.value; edited(); renderRequest(); });
+        card.append(element('label', { htmlFor: id }, 'Texto exibido no formulário'), input, element('p', { className: 'field-help' }, 'Esta informação aparece no formulário e não é enviada no JSON.'));
+      }
       if (field.type === 'select') {
         const id = `editor-${field.id}-options`;
         const label = element('label', { htmlFor: id }, 'Opções: uma por linha, no formato Rótulo | valor');
@@ -175,32 +202,19 @@ export function mountRequestBuilder({ client, refreshCollection }) {
     });
     updateButtons();
   }
-  for (const preset of PRESETS) {
+  for (const [type, title] of Object.entries(FIELD_TYPES)) {
     const button = element('button', { className: 'palette-item', type: 'button', disabled: true });
-    const label = element('span', {}, preset.label);
-    label.append(element('small', {}, TYPE_LABELS[preset.type]));
+    const label = element('span', {}, title);
+    label.append(element('small', {}, type === 'info' ? 'Instrução ou observação' : 'Campo livre'));
     button.append(label, element('span', { className: 'add-sign' }, '+'));
     button.addEventListener('click', () => {
       if (!ready || config.fields.length >= 20) return;
-      const field = structuredClone(preset);
-      field.id = crypto.randomUUID();
-      const originalKey = field.key;
-      let suffix = 2;
-      while (config.fields.some((item) => item.key === field.key)) field.key = `${originalKey}_${suffix++}`;
-      config.fields.push(field);
+      config.fields.push(createField(type, config.fields));
       edited(); renderFields(); renderRequest();
     });
     $('field-palette').append(button);
   }
   $('webhook-url').addEventListener('input', () => { config.webhook_url = $('webhook-url').value.trim(); edited(); });
-  $('load-reference').addEventListener('click', () => { $('reference-dialog').returnValue = ''; $('reference-dialog').showModal(); });
-  $('reference-dialog').addEventListener('close', () => {
-    if ($('reference-dialog').returnValue !== 'confirm' || !ready) return;
-    const url = config.webhook_url;
-    config = referenceConfig();
-    config.webhook_url = url;
-    edited(); renderFields(); renderRequest();
-  });
 
   async function loadConfig() {
     if (!userId) return;
@@ -292,10 +306,10 @@ export function mountRequestBuilder({ client, refreshCollection }) {
     activeController = controller;
     sending = true;
     updateButtons();
-    $('submit-request').textContent = 'Aguardando o Tray…';
+    $('submit-request').textContent = 'Aguardando resposta…';
     $('request-result').hidden = true;
     $('request-payload').textContent = JSON.stringify(payload, null, 2);
-    showMessage('request-message', 'Solicitação enviada. Aguardando o resultado do workflow…');
+    showMessage('request-message', 'Solicitação enviada. Aguardando o resultado…');
     let timedOut = false;
     const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 120_000);
     try {
@@ -309,23 +323,23 @@ export function mountRequestBuilder({ client, refreshCollection }) {
       let body;
       try { body = validateResult(JSON.parse(raw), payload.request_id); } catch (error) {
         $('result-message').textContent = `A resposta não segue o contrato: ${error.message}`;
-        showMessage('request-message', `O workflow respondeu HTTP ${response.status}, mas o resultado não pôde ser interpretado. Consulte a resposta recebida e confira o Trigger Event Reply.`, 'error');
+        showMessage('request-message', `O endpoint respondeu HTTP ${response.status}, mas o resultado não pôde ser interpretado. Consulte a resposta recebida e confira o contrato.`, 'error');
         return;
       }
       renderResult(body);
       if (!response.ok) {
-        $('result-title').textContent = 'O workflow retornou um erro';
-        showMessage('request-message', `O workflow respondeu HTTP ${response.status}. Confira os detalhes abaixo.`, 'error');
+        $('result-title').textContent = 'O endpoint retornou um erro';
+        showMessage('request-message', `O endpoint respondeu HTTP ${response.status}. Confira os detalhes abaixo.`, 'error');
       } else {
         showMessage('request-message', body.summary.error ? 'Retorno recebido com falhas por item. Confira os detalhes abaixo.' : 'Retorno recebido. Confira os resultados abaixo e sua coleção.', body.summary.error ? 'error' : 'success');
       }
       void refreshCollection();
     } catch {
       if (sendEpoch !== epoch) return;
-      showMessage('request-message', timedOut ? 'A espera de 120 segundos terminou. O workflow pode continuar executando: atualize a Pokédex e confira os logs antes de reenviar.' : 'Não foi possível ler a resposta do Tray. Confira a URL, a conexão e o CORS do webhook e do Trigger Event Reply. O workflow pode ter executado; confira a Pokédex antes de reenviar.', 'error');
+      showMessage('request-message', timedOut ? 'A espera de 120 segundos terminou. A integração pode continuar executando: atualize a Pokédex e confira os logs antes de reenviar.' : 'Não foi possível ler a resposta do endpoint. Confira a URL, a conexão e a permissão de chamadas do navegador (CORS). A integração pode ter executado; confira a Pokédex antes de reenviar.', 'error');
     } finally {
       clearTimeout(timeout);
-      if (sendEpoch === epoch) { sending = false; activeController = null; $('submit-request').textContent = 'Enviar para o Tray ↗'; updateButtons(); }
+      if (sendEpoch === epoch) { sending = false; activeController = null; $('submit-request').textContent = 'Enviar solicitação ↗'; updateButtons(); }
     }
   });
 
@@ -350,7 +364,7 @@ export function mountRequestBuilder({ client, refreshCollection }) {
       $('result-counts').replaceChildren();
       $('result-raw').textContent = '';
       $('result-message').textContent = '';
-      $('submit-request').textContent = 'Enviar para o Tray ↗';
+      $('submit-request').textContent = 'Enviar solicitação ↗';
       $('save-form').textContent = 'Salvar configuração';
       showMessage('request-message');
       showMessage('builder-message');

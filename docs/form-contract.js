@@ -1,21 +1,19 @@
 // Contratos do formulário e da resposta. Nenhuma regra de consulta da PokéAPI.
-export const PRESETS = [
-  { id: 'modalidade', type: 'select', label: 'Modalidade de busca', key: 'modalidade', required: true, defaultValue: 'nome_id', options: [{ label: 'Nome ou ID', value: 'nome_id' }, { label: 'Tipo', value: 'tipo' }] },
-  { id: 'pokemons', type: 'text', label: 'Nomes ou IDs', key: 'pokemons', required: false, defaultValue: '', options: [] },
-  { id: 'tipo', type: 'text', label: 'Tipo do Pokémon', key: 'tipo', required: false, defaultValue: '', options: [] },
-  { id: 'quantidade', type: 'number', label: 'Quantidade', key: 'quantidade', required: false, defaultValue: '', options: [] },
-  { id: 'ordenar_por', type: 'select', label: 'Ordenar por', key: 'ordenar_por', required: false, defaultValue: 'id', options: [{ label: 'ID', value: 'id' }, { label: 'Peso', value: 'peso' }, { label: 'Altura', value: 'altura' }] },
-  { id: 'direcao', type: 'select', label: 'Direção', key: 'direcao', required: false, defaultValue: 'asc', options: [{ label: 'Crescente', value: 'asc' }, { label: 'Decrescente', value: 'desc' }] },
-];
+export const FIELD_TYPES = { text: 'Texto', number: 'Número', select: 'Lista de opções', info: 'Texto informativo' };
+export function createField(type, existingFields = []) {
+  if (!Object.hasOwn(FIELD_TYPES, type)) throw new Error('Tipo de campo inválido.');
+  let suffix = 1;
+  while (existingFields.some((field) => field.key === `campo_${suffix}`)) suffix++;
+  return { id: crypto.randomUUID(), type, label: FIELD_TYPES[type], key: `campo_${suffix}`, required: false, defaultValue: '', options: [], content: '' };
+}
 export const STATUS_LABELS = { created: 'Cadastrado', ignored: 'Já existente / ignorado', not_found: 'Não encontrado', error: 'Falha' };
 export function emptyConfig() { return { version: 1, webhook_url: '', fields: [] }; }
-export function referenceConfig() { return { version: 1, webhook_url: '', fields: structuredClone(PRESETS) }; }
 export function validateWebhook(raw) {
   try {
     const url = new URL(raw);
     if (url.protocol !== 'https:' || url.username || url.password || url.hash) throw new Error();
     return url.href;
-  } catch { throw new Error('Informe uma URL HTTPS válida para o webhook, sem usuário, senha ou fragmento.'); }
+  } catch { throw new Error('Informe um Endpoint URL HTTPS válido, sem usuário, senha ou fragmento.'); }
 }
 export function validateConfig(config, requireWebhook = false) {
   if (!config || config.version !== 1 || !Array.isArray(config.fields) || config.fields.length > 20) throw new Error('Configuração do formulário inválida.');
@@ -26,8 +24,12 @@ export function validateConfig(config, requireWebhook = false) {
   for (const field of config.fields) {
     if (!field || typeof field.id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(field.id) || ids.has(field.id)) throw new Error('Cada campo deve ter uma identificação única e válida.');
     ids.add(field.id);
-    if (!['text', 'number', 'select'].includes(field.type)) throw new Error('Tipo de campo inválido.');
+    if (!Object.hasOwn(FIELD_TYPES, field.type)) throw new Error('Tipo de campo inválido.');
     if (typeof field.label !== 'string' || !field.label.trim() || field.label.length > 100) throw new Error('Defina um rótulo de até 100 caracteres para cada campo.');
+    if (field.type === 'info') {
+      if (typeof field.content !== 'string' || !field.content.trim() || field.content.length > 4000) throw new Error('Preencha o texto informativo com até 4000 caracteres.');
+      continue;
+    }
     if (typeof field.key !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(field.key) || ['request_id', 'constructor', 'prototype', '__proto__'].includes(field.key)) throw new Error('Nome técnico inválido: use letras minúsculas, números e _. request_id é reservado.');
     if (keys.has(field.key)) throw new Error(`O nome técnico ${field.key} está repetido.`);
     keys.add(field.key);
@@ -48,6 +50,7 @@ export function validateConfig(config, requireWebhook = false) {
 export function buildPayload(fields, values, requestId) {
   const payload = { request_id: requestId };
   for (const field of fields) {
+    if (field.type === 'info') continue;
     const raw = values[field.id] ?? '';
     // Campos opcionais vazios ficam ausentes. A obrigatoriedade por modalidade é do Tray.
     if (raw === '') {

@@ -3,7 +3,20 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 // Importa o módulo do navegador sem dependências ou configuração de build.
 const source = await readFile(new URL('../docs/form-contract.js', import.meta.url), 'utf8');
-const { referenceConfig, validateConfig, validateWebhook, buildPayload, validateResult } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const { createField, validateConfig, validateWebhook, buildPayload, validateResult } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const sorting = await readFile(new URL('../docs/collection-utils.js', import.meta.url), 'utf8');
+const { comparePokemon } = await import(`data:text/javascript;base64,${Buffer.from(sorting).toString('base64')}`);
+// Dados de teste: não são fornecidos pelo construtor ao participante.
+function referenceConfig() {
+  return { version: 1, webhook_url: '', fields: [
+    { id: 'modalidade', type: 'select', label: 'Modalidade', key: 'modalidade', required: true, defaultValue: 'nome_id', options: [{ label: 'Nome/ID', value: 'nome_id' }, { label: 'Tipo', value: 'tipo' }] },
+    { id: 'pokemons', type: 'text', label: 'Nomes ou IDs', key: 'pokemons', required: false, defaultValue: '', options: [] },
+    { id: 'tipo', type: 'text', label: 'Tipo', key: 'tipo', required: false, defaultValue: '', options: [] },
+    { id: 'quantidade', type: 'number', label: 'Quantidade', key: 'quantidade', required: false, defaultValue: '', options: [] },
+    { id: 'ordenar_por', type: 'select', label: 'Ordenação', key: 'ordenar_por', required: false, defaultValue: '', options: [{ label: 'Peso', value: 'peso' }] },
+    { id: 'direcao', type: 'select', label: 'Direção', key: 'direcao', required: false, defaultValue: '', options: [{ label: 'Decrescente', value: 'desc' }] },
+  ] };
+}
 
 test('entrada preserva a lista bruta e converte somente componentes numéricos', () => {
   const config = referenceConfig();
@@ -53,4 +66,40 @@ test('resposta automática 200 sem contrato não confirma a execução', () => {
 test('zero resultados é válido e mantém a mensagem definida pelo workflow', () => {
   const body = { request_id: 'r', message: 'Nenhum pokemon encontrado conforme a busca', summary: { total: 0, created: 0, ignored: 0, not_found: 0, error: 0 }, results: [] };
   assert.equal(validateResult(body, 'r').message, body.message);
+});
+
+test('componentes novos são genéricos e têm nomes técnicos únicos', () => {
+  const a = createField('text');
+  const b = createField('number', [a]);
+  assert.equal(a.key, 'campo_1');
+  assert.equal(b.key, 'campo_2');
+  assert.notEqual(a.id, b.id);
+  assert.deepEqual(createField('select').options, []);
+});
+test('texto informativo não cria propriedade nem campo obrigatório na solicitação', () => {
+  const info = { ...createField('info'), content: 'Separe os valores por vírgula.', required: true };
+  assert.doesNotThrow(() => validateConfig({ version: 1, webhook_url: '', fields: [info] }));
+  assert.deepEqual(buildPayload([info], {}, 'r'), { request_id: 'r' });
+});
+test('observação precisa de conteúdo e não exige um nome técnico', () => {
+  const info = { ...createField('info'), key: '', content: '' };
+  const config = { version: 1, webhook_url: '', fields: [info] };
+  assert.throws(() => validateConfig(config), /texto informativo/);
+  info.content = 'Use o separador definido no mapeamento.';
+  assert.doesNotThrow(() => validateConfig(config));
+});
+test('formulários antigos continuam válidos sem conteúdo informativo', () => {
+  const previous = referenceConfig();
+  const before = JSON.stringify(previous);
+  validateConfig(previous);
+  assert.equal(JSON.stringify(previous), before);
+});
+test('ordenação alfabética por tipos desempata por ID crescente nos dois sentidos', () => {
+  const rows = [{ pokemon_id: 25, types: 'electric' }, { pokemon_id: 6, types: 'fire|flying' }, { pokemon_id: 4, types: 'fire' }, { pokemon_id: 7, types: 'water' }, { pokemon_id: 5, types: 'fire' }];
+  assert.deepEqual([...rows].sort((a,b) => comparePokemon(a,b,'types','asc')).map(x => x.pokemon_id), [25,4,5,6,7]);
+  assert.deepEqual([...rows].sort((a,b) => comparePokemon(a,b,'types','desc')).map(x => x.pokemon_id), [7,6,4,5,25]);
+});
+test('ordenação numérica continua correta', () => {
+  const rows = [{ pokemon_id: 1, weight_kg: 10 }, { pokemon_id: 2, weight_kg: 2 }, { pokemon_id: 3, weight_kg: 2 }];
+  assert.deepEqual(rows.sort((a,b) => comparePokemon(a,b,'weight_kg','desc')).map(x => x.pokemon_id), [1,2,3]);
 });

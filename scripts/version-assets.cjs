@@ -21,7 +21,8 @@ function updateImports(file, dependencies) {
   write(file, source);
 }
 
-updateImports('request-builder.js', ['form-contract.js']);
+updateImports('request-history.js', ['history-utils.js']);
+updateImports('request-builder.js', ['form-contract.js', 'history-utils.js', 'request-history.js']);
 updateImports('app.js', ['config.js', 'request-builder.js', 'collection-utils.js']);
 let html = read('index.html');
 for (const file of ['styles.css', 'request-builder.css', 'favicon.svg', 'app.js']) {

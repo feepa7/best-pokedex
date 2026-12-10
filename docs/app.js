@@ -1,11 +1,13 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.8';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, RECEIVER_URL } from './config.js';
+import { mountRequestBuilder } from './request-builder.js';
 
 const $ = (id) => document.getElementById(id);
 const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const state = { userId: null, epoch: 0, loadId: 0, rows: [], loaded: false, failed: false, loading: false, generatedKey: '' };
 const formatNumber = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const formatTime = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const requestBuilder = mountRequestBuilder({ client, refreshCollection });
 
 function message(id, text = '', kind = '') {
   $(id).textContent = text;
@@ -157,6 +159,7 @@ function applySession(session) {
   $('user-email').textContent = user?.email || '';
   if (!changed) return;
   state.userId = userId;
+  requestBuilder.setUser(userId);
   state.epoch++;
   state.loadId++;
   state.rows = [];

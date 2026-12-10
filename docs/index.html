@@ -74,24 +74,31 @@
         <section id="request-result" class="surface result-panel" hidden aria-label="Resultado da solicitação"><div class="result-heading"><div><span class="small-label">RETORNO DA INTEGRAÇÃO</span><h2 id="result-title">Resultado da solicitação</h2></div><span id="result-http" class="collection-badge"></span></div><p id="result-message"></p><div id="result-counts" class="result-counts"></div><div class="result-table-scroll"><table class="result-table"><thead><tr><th>Solicitado</th><th>Pokémon</th><th>Resultado</th><th>Mensagem</th></tr></thead><tbody id="result-items"></tbody></table></div><details class="raw-result"><summary>Ver resposta recebida</summary><pre id="result-raw" class="json-preview"></pre></details></section>
       </section>
       <section id="view-builder" hidden aria-label="Configurações">
-        <div class="settings-top-grid">
+        <nav class="settings-tabs" aria-label="Seções de configurações"><button class="settings-tab active" data-settings-view="form" aria-current="page" type="button">Formulário</button><button class="settings-tab" data-settings-view="api" type="button">API e credenciais</button></nav>
+        <section id="settings-form" class="settings-subview" aria-label="Configurações do formulário">
         <div class="surface webhook-settings"><div><span class="small-label">WEBHOOK DE SAÍDA</span><h2>Envio de solicitações</h2><p class="muted">Configure o endpoint que receberá os dados preenchidos no formulário.</p></div><div><label for="webhook-url">Endpoint URL</label><input id="webhook-url" type="url" placeholder="https://…" autocomplete="off" spellcheck="false"><p class="field-help">As solicitações serão enviadas por POST, no formato JSON. Esta configuração é individual.</p></div></div>
-        <aside class="integration-panel" aria-label="Conexão da integração">
+        <div class="builder-layout">
+          <aside class="surface field-palette"><span class="small-label">ADICIONAR CAMPOS</span><h2>Monte sua entrada</h2><p class="muted">Adicione os componentes que sua solicitação precisa.</p><div id="field-palette"></div></aside>
+          <section class="surface builder-canvas"><div class="builder-heading"><div><span class="small-label">ESTRUTURA DO FORMULÁRIO</span><h2>Campos da solicitação</h2></div><button id="save-form" class="button primary" type="button" disabled>Salvar configuração</button></div><p class="field-help">Arraste pela alça ou use as setas para ordenar. Defina os campos conforme seu mapeamento.</p><div id="builder-fields"></div><p id="builder-message" class="message" role="status" aria-live="polite">Carregando configuração…</p><button id="retry-form-load" class="button secondary" type="button" hidden>Tentar carregar novamente</button></section>
+        </div>
+        <details class="surface response-contract"><summary>Contrato de resposta do endpoint</summary><p>Devolva um objeto JSON com o mesmo <code>request_id</code>, uma mensagem, contagens em <code>summary</code> e uma lista <code>results</code>. Os status permitidos são <code>created</code>, <code>ignored</code>, <code>not_found</code> e <code>error</code>.</p><p>O frontend valida se as contagens correspondem aos itens. Cabe à integração consolidar os resultados.</p><pre id="response-example" class="json-preview"></pre><p class="field-help">A resposta deve ter Content-Type: application/json e permitir chamadas desta aplicação pelo navegador (CORS). O tempo de espera é de até 120 segundos.</p></details>
+        </section>
+        <section id="settings-api" class="settings-subview" aria-label="API e credenciais" hidden>
+        <aside class="integration-panel api-panel" aria-label="Conexão da integração">
+          <div class="api-key-controls">
           <div class="integration-heading"><span class="integration-symbol" aria-hidden="true">↗</span><span class="small-label">CONECTE SUA INTEGRAÇÃO</span></div>
           <h2>API Key da Pokédex</h2><p class="muted">Gere uma API Key individual para enviar Pokémon para esta coleção.</p>
           <button id="generate-key-button" class="button primary" type="button">Gerar API Key</button>
           <p class="key-note">Gerar uma nova chave invalida a anterior.</p>
           <div id="key-result" class="key-result" hidden><label for="api-key">Copie e guarde sua API Key</label><textarea id="api-key" rows="3" readonly spellcheck="false" autocomplete="off"></textarea><button id="copy-key-button" class="button secondary" type="button">Copiar chave</button><p>Ela aparece somente agora. Ao sair ou recarregar a página, será ocultada.</p></div>
           <p id="key-message" class="message" role="status" aria-live="polite"></p>
+          </div>
+          <div class="api-endpoint-info">
           <div class="endpoint-block"><span class="small-label">DESTINO DOS POKÉMON</span><div class="endpoint-title"><span class="method">POST</span><span>API receptora</span></div><code id="receiver-url"></code><button id="copy-url-button" class="text-button" type="button">Copiar URL ↗</button></div>
           <div class="integration-tip"><strong>Como enviar</strong><p>Use sua chave no header <code>X-API-Key</code> e envie os dados em JSON. Depois, atualize a coleção para conferir o resultado.</p></div>
+          </div>
         </aside>
-        </div>
-        <div class="builder-layout">
-          <aside class="surface field-palette"><span class="small-label">ADICIONAR CAMPOS</span><h2>Monte sua entrada</h2><p class="muted">Adicione os componentes que sua solicitação precisa.</p><div id="field-palette"></div></aside>
-          <section class="surface builder-canvas"><div class="builder-heading"><div><span class="small-label">ESTRUTURA DO FORMULÁRIO</span><h2>Campos da solicitação</h2></div><button id="save-form" class="button primary" type="button" disabled>Salvar configuração</button></div><p class="field-help">Arraste pela alça ou use as setas para ordenar. Defina os campos conforme seu mapeamento.</p><div id="builder-fields"></div><p id="builder-message" class="message" role="status" aria-live="polite">Carregando configuração…</p><button id="retry-form-load" class="button secondary" type="button" hidden>Tentar carregar novamente</button></section>
-        </div>
-        <details class="surface response-contract"><summary>Contrato de resposta do endpoint</summary><p>Devolva um objeto JSON com o mesmo <code>request_id</code>, uma mensagem, contagens em <code>summary</code> e uma lista <code>results</code>. Os status permitidos são <code>created</code>, <code>ignored</code>, <code>not_found</code> e <code>error</code>.</p><p>O frontend valida se as contagens correspondem aos itens. Cabe à integração consolidar os resultados.</p><pre id="response-example" class="json-preview"></pre><p class="field-help">A resposta deve ter Content-Type: application/json e permitir chamadas desta aplicação pelo navegador (CORS). O tempo de espera é de até 120 segundos.</p></details>
+        </section>
       </section>
       <footer class="app-footer"><span>BEST Enablement <span aria-hidden="true">/</span> Capacitação SE’s</span><span>Construído para aprender fazendo.</span></footer>
     </main>

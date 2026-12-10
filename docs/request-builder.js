@@ -42,6 +42,17 @@ export function mountRequestBuilder({ client, refreshCollection }) {
   }
   document.querySelectorAll('[data-view]').forEach((button) => button.addEventListener('click', () => navigate(button.dataset.view)));
 
+  function showSettings(view) {
+    for (const button of document.querySelectorAll('[data-settings-view]')) {
+      const active = button.dataset.settingsView === view;
+      button.classList.toggle('active', active);
+      if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+    }
+    $('settings-form').hidden = view !== 'form';
+    $('settings-api').hidden = view !== 'api';
+  }
+  document.querySelectorAll('[data-settings-view]').forEach((button) => button.addEventListener('click', () => showSettings(button.dataset.settingsView)));
+
   function updateButtons() {
     $('save-form').disabled = !ready || saving || sending;
     $('webhook-url').disabled = !ready || saving || sending;
@@ -368,7 +379,7 @@ export function mountRequestBuilder({ client, refreshCollection }) {
       $('save-form').textContent = 'Salvar configuração';
       showMessage('request-message');
       showMessage('builder-message');
-      renderFields(); renderRequest(); navigate('collection');
+      renderFields(); renderRequest(); navigate('collection'); showSettings('form');
       const loadEpoch = epoch;
       if (userId) setTimeout(() => { if (loadEpoch === epoch) void loadConfig(); }, 0);
     },

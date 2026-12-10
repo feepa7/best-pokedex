@@ -1,4 +1,4 @@
-import { FIELD_TYPES, createField, STATUS_LABELS, emptyConfig, validateConfig, validateWebhook, buildPayload, validateResult } from './form-contract.js';
+import { FIELD_TYPES, createField, STATUS_LABELS, emptyConfig, validateConfig, validateWebhook, buildPayload, validateResult } from './form-contract.js?v=fe26c4ceb7aa';
 
 const $ = (id) => document.getElementById(id);
 function element(tag, properties = {}, text) {

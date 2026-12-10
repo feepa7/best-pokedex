@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.8';
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, RECEIVER_URL } from './config.js';
-import { mountRequestBuilder } from './request-builder.js';
-import { comparePokemon } from './collection-utils.js';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, RECEIVER_URL } from './config.js?v=8cfa8071ce80';
+import { mountRequestBuilder } from './request-builder.js?v=b25808385f42';
+import { comparePokemon } from './collection-utils.js?v=4d8e32524012';
 
 const $ = (id) => document.getElementById(id);
 const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);

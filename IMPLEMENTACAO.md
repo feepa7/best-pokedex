@@ -47,6 +47,8 @@ As credenciais do facilitador não estão disponíveis no ambiente de desenvolvi
 
 Servir a pasta `docs` por um servidor HTTP local e abrir a URL fornecida pelo servidor. O navegador precisa acessar Supabase e esm.sh para carregar o cliente JavaScript; fontes Google e sprites são opcionais. Não abrir o HTML diretamente por file://, pois usa módulos JavaScript.
 
+Após editar o frontend e antes de criar o commit, executar `node scripts/version-assets.cjs`. O script atualiza as URLs de CSS e módulos JavaScript com hashes de conteúdo, incluindo as dependências importadas, para evitar que a publicação nova carregue arquivos antigos do cache.
+
 ## Limites desta entrega
 
 Esta entrega cobre somente a interface da aplicação receptora. Documentação OpenAPI, workflow do Tray, Postman, gabaritos e materiais da sessão continuam nas próximas etapas do planejamento.
